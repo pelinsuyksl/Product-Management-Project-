@@ -1,6 +1,7 @@
 [README.md](https://github.com/user-attachments/files/35550321/README.md)
 # Product-Management-Project-
-Database Management System Project for Product Management. # Product Management System
+Database Management System Project for Product Management. 
+# Product Management System
 Made by: Pelin Su Yüksel, Ümmügülsüm Dinç, Havva Nur Keser
 
 Database course project: product, inventory and sales management built with PostgreSQL,
