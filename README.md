@@ -1,7 +1,5 @@
-[README.md](https://github.com/user-attachments/files/35550321/README.md)
-# Product-Management-Project-
-Database Management System Project for Product Management. 
 # Product Management System
+
 Made by: Pelin Su Yüksel, Ümmügülsüm Dinç, Havva Nur Keser
 
 Database course project: product, inventory and sales management built with PostgreSQL,
@@ -9,16 +7,18 @@ Node.js (Express) and a plain HTML/JS front end (Bootstrap). It includes authent
 (bcrypt + JWT), role-based authorization (`ADMIN`, `USER`) and **Insert / Update / Delete / Read**
 operations on every table.
 
+**Live deployment (AWS EC2):** http://13.60.248.240
+
 ## Requirements
 
 - Docker and Docker Compose (Docker Desktop is enough)
 - Internet access in the browser (Bootstrap and the font are loaded from a CDN)
 
-## Run
+## Run locally
 
 ```bash
-git clone <repository-url>
-cd product-management-project
+git clone https://github.com/pelinsuyksl/Product-Management-Project-.git
+cd Product-Management-Project-/product-management-project
 docker compose up --build
 ```
 
@@ -26,7 +26,7 @@ This single command starts PostgreSQL, loads the tables and sample data from `db
 and then starts the web application. It is ready when the terminal prints
 `Application running at http://localhost:3000`.
 
-**Application URL:** http://localhost:3000
+**Application URL (local):** http://localhost:3000
 
 Press `Ctrl + C` to stop, or run `docker compose down` to remove the containers.
 
@@ -66,7 +66,59 @@ A `USER` attempting a forbidden action receives HTTP `403`.
 - Passwords are hashed with **bcrypt**. The sample users are hashed in `db/init.sql` with PostgreSQL `pgcrypto` (`crypt(..., gen_salt('bf'))`); users created in the UI are hashed with `bcryptjs`. No plain-text passwords are stored in the database.
 - Sessions use a JWT stored in an `httpOnly` cookie (8 hours). The user's role is re-read from the database on every request.
 - All SQL queries are parameterized.
-- In a real deployment, change `JWT_SECRET` (see `.env.example`).
+- Secrets (`POSTGRES_PASSWORD`, `JWT_SECRET`) are read from a `.env` file that is **not** committed to Git (see `.env.example`).
+
+## Deployment (AWS EC2)
+
+The application runs on an AWS EC2 virtual machine and is reachable at http://13.60.248.240.
+
+| Item | Value |
+|---|---|
+| Provider | AWS EC2 |
+| OS | Amazon Linux 2023 |
+| Instance type | t3.micro |
+| Software | Docker + Docker Compose |
+| Public port | 80 (mapped to the app's port 3000 inside the container) |
+
+**Security group (firewall):**
+
+| Port | Source | Purpose |
+|---|---|---|
+| 22 (SSH) | My IP only | Administration |
+| 80 (HTTP) | 0.0.0.0/0 | Web access |
+| 5432 (PostgreSQL) | not open | The database is reachable only inside the Docker network |
+
+**Deployment steps:**
+
+1. Create the EC2 instance and open ports 22 and 80 in its security group.
+2. Connect with SSH: `ssh -i pms-key.pem ec2-user@13.60.248.240`
+3. Install Docker and Docker Compose.
+4. Clone the repository and go to the project folder:
+   ```bash
+   git clone https://github.com/pelinsuyksl/Product-Management-Project-.git
+   cd Product-Management-Project-/product-management-project
+   ```
+5. Create the `.env` file (not stored in Git):
+   ```
+   POSTGRES_DB=pms
+   POSTGRES_USER=pms_user
+   POSTGRES_PASSWORD=<strong random password>
+   JWT_SECRET=<long random string>
+   APP_PORT=80
+   ```
+6. Start the application: `docker compose up -d --build`
+7. Open `http://<server-public-ip>` in a browser.
+
+**Updating the server:**
+
+```bash
+cd Product-Management-Project-/product-management-project
+git pull
+docker compose up -d --build
+```
+
+The containers use `restart: unless-stopped`, so they start again after a server reboot.
+Note: the public IP of an EC2 instance changes if the instance is *stopped* and started again.
 
 ## Resetting the database
 
@@ -83,9 +135,9 @@ To connect to the database directly:
 docker compose exec db psql -U pms_user -d pms
 ```
 
-### Connecting with DBeaver / pgAdmin
+### Connecting with DBeaver / pgAdmin (local run)
 
-PostgreSQL is published on your computer's port `5432` (`DB_PORT` in `.env`).
+PostgreSQL is published on `127.0.0.1:5432` of your computer (`DB_PORT` in `.env`).
 
 | Field | Value |
 |---|---|
@@ -97,25 +149,26 @@ PostgreSQL is published on your computer's port `5432` (`DB_PORT` in `.env`).
 
 If you already have a local PostgreSQL using port 5432, set `DB_PORT=5433` in `.env` and use that port.
 
-## Project structure
+## Repository structure
 
 ```
-├── docker-compose.yml
 ├── README.md
-├── .env.example
-├── db/
-│   └── init.sql              # Schema + sample data + test users
-└── app/
-    ├── Dockerfile
-    ├── package.json
-    ├── src/
-    │   ├── server.js             # Express entry point
-    │   ├── db.js                 # PostgreSQL connection pool
-    │   ├── middleware/auth.js    # authenticate (JWT) + requireRole
-    │   ├── routes/auth.js        # login / logout / me
-    │   ├── routes/crud.js        # Generic CRUD endpoints
-    │   └── config/tables.js      # Tables, columns, permissions and business rules
-    └── public/                   # UI (login.html, index.html, js/, style.css)
+└── product-management-project/
+    ├── docker-compose.yml
+    ├── .env.example
+    ├── db/
+    │   └── init.sql              # Schema + sample data + test users
+    └── app/
+        ├── Dockerfile
+        ├── package.json
+        ├── src/
+        │   ├── server.js             # Express entry point
+        │   ├── db.js                 # PostgreSQL connection pool
+        │   ├── middleware/auth.js    # authenticate (JWT) + requireRole
+        │   ├── routes/auth.js        # login / logout / me
+        │   ├── routes/crud.js        # Generic CRUD endpoints
+        │   └── config/tables.js      # Tables, columns, permissions and business rules
+        └── public/                   # UI (login.html, index.html, js/, style.css)
 ```
 
 ## API summary
@@ -141,4 +194,3 @@ All endpoints except login require authentication. `:table` is one of `product`,
 - **Port 3000 is in use:** copy `.env.example` to `.env` and change `APP_PORT`.
 - **Changes to `init.sql` are not visible:** run `docker compose down -v` and start again.
 - **The page has no styling:** the Bootstrap CDN is unreachable; check your internet connection.
-
